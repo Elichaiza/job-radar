@@ -2664,5 +2664,10 @@
   "name": "Zscaler",
   "ats": "greenhouse",
   "slug": "zscaler"
+ },
+ {
+  "name": "Glow",
+  "ats": "ashby",
+  "slug": "glow"
  }
 ]
