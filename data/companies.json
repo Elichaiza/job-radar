@@ -960,6 +960,11 @@
   "token": "262988131015727264C41572E4C10AE10AE"
  },
  {
+  "name": "Glow",
+  "ats": "ashby",
+  "slug": "glow"
+ },
+ {
   "name": "Gong",
   "ats": "greenhouse",
   "slug": "gongio"
@@ -2664,10 +2669,5 @@
   "name": "Zscaler",
   "ats": "greenhouse",
   "slug": "zscaler"
- },
- {
-  "name": "Glow",
-  "ats": "ashby",
-  "slug": "glow"
  }
 ]
