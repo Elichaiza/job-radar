@@ -567,6 +567,12 @@
   "slug": "controlup"
  },
  {
+  "name": "Converge Bio",
+  "ats": "comeet",
+  "slug": "CA.00D",
+  "token": "ACD4B9B40CE36016135360156680ACD6135"
+ },
+ {
   "name": "Coralogix",
   "ats": "comeet",
   "slug": "06.004",
@@ -1143,6 +1149,12 @@
   "ats": "comeet",
   "slug": "52.004",
   "token": "25495012A0104C012A0104C6FCBA40"
+ },
+ {
+  "name": "Insait IO",
+  "ats": "comeet",
+  "slug": "0B.00C",
+  "token": "B0C4D544D5421242124002124373C373C"
  },
  {
   "name": "Insightec",
