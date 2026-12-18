@@ -1,6 +1,5 @@
 {
  "boards": {
-  "comeet/E6.002": "2026-11-18T09:40:23.772Z",
   "workday/ncratleos.wd1/ext_apacatleos": "2026-11-18T16:56:47.942Z",
   "workday/illumina.wd1/illumina-careers": "2026-11-18T16:56:47.942Z",
   "ashby/nest-health": "2026-11-18T16:56:47.942Z",
@@ -87,7 +86,8 @@
   "workday/ringcentral.wd1/RingCentral_Careers": "2026-12-03T13:19:09.441Z",
   "ashby/sensi-ai": "2026-12-08T20:30:34.284Z",
   "workday/genesys.wd1/Genesys": "2026-12-09T23:46:22.258Z",
-  "ashby/realremaxgroup": "2026-12-12T23:53:09.531Z"
+  "ashby/realremaxgroup": "2026-12-12T23:53:09.531Z",
+  "comeet/E6.002": "2026-12-18T10:13:25.614Z"
  },
  "companies": {
   "blueprintsoftware": "2026-11-18T11:41:18.042Z",
