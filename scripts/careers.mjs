@@ -12,19 +12,24 @@
 
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { classify, htmlToText, isIsrael, isSeniorTitle, isTechTitle } from '../docs/lib/classify.js';
-import { pool } from '../docs/lib/sources.js';
 import { fingerprint } from './discover.mjs';
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
 const CACHE_DAYS = 30;
 const MAX_LINKS_PER_COMPANY = 25;
 const MINUTES = 30;
+// Sites read at once, each by its own worker (see reader below).
+const READERS = 16;
+// A reader silent for this long is stuck on a page; no company gets more than COMPANY_MS.
+const FREEZE_MS = 30000;
+const COMPANY_MS = 150000;
 // SHARD=i/n: this copy reads every n-th company (the workflow runs several at once).
 const [SHARD, SHARDS] = (process.env.SHARD || '0/1').split('/').map(Number);
 const mine = (list) => list.filter((_, i) => i % SHARDS === SHARD);
 
-async function fetchPage(url) {
+export async function fetchPage(url) {
   try {
     const res = await fetch(url, { headers: { 'User-Agent': UA, 'Accept-Language': 'en-US,en;q=0.9,he;q=0.8' }, signal: AbortSignal.timeout(12000), redirect: 'follow' });
     if (!res.ok || !/html/i.test(res.headers.get('content-type') || '')) return null;
@@ -38,7 +43,7 @@ async function fetchPage(url) {
 const LINK = /<a\b[^>]{0,2000}?href\s*=\s*["']([^"'#][^"']{0,2000})["'][^>]{0,2000}>([\s\S]{0,3000}?)<\/a>/gi;
 const stripCode = (html) => html.replace(/<(script|style|noscript|svg|template)\b[\s\S]{0,300000}?<\/\1>/gi, ' ');
 // Navigation and footers carry text ("20 years of innovation") that is not about the job.
-const stripChrome = (html) => stripCode(html).replace(/<(nav|header|footer|form)\b[\s\S]{0,100000}?<\/\1>/gi, ' ');
+export const stripChrome = (html) => stripCode(html).replace(/<(nav|header|footer|form)\b[\s\S]{0,100000}?<\/\1>/gi, ' ');
 const oneLine = (html) => htmlToText(html).replace(/\s+/g, ' ').trim();
 
 // Links on a careers page that look like openings: [{ title, url }].
@@ -62,7 +67,7 @@ export function jobLinks(html, pageUrl) {
 }
 
 // The homepage's link to the careers page, if it has one on a site we can read.
-function careersLink(html, pageUrl) {
+export function careersLink(html, pageUrl) {
   for (const m of stripCode(html).matchAll(LINK)) {
     const text = oneLine(m[2]);
     if (text.length > 40 || !/\b(careers?|jobs|join us|join our team|open positions|we.re hiring|work with us)\b|קריירה|דרושים|משרות/i.test(`${text} ${m[1].slice(0, 80)}`)) continue;
@@ -80,91 +85,149 @@ const POSTING = /\b(requirements?|qualifications?|responsibilit\w+|what you.ll d
 
 const idOf = (url) => `site:${createHash('sha1').update(url).digest('hex').slice(0, 16)}`;
 
-// previousJobs: last run's jobs; cache: { [job url]: ISO date it was rejected }.
+// One company's site, read inside a worker (see reader below).
+// previousJobs: the jobs it had last run; cache: { [job url]: date it was rejected }.
+async function readCompany(company, previousJobs, cache) {
+  const previous = new Map(previousJobs.map((j) => [j.id, j]));
+  const out = { jobs: [], boards: [], rejected: [], page: false, read: 0 };
+  const found = [];
+  const noteBoards = async (p) => { if (p) found.push(...await fingerprint(`${p.url}\n${p.html}`)); };
+  let page = await fetchPage(company.url);
+  await noteBoards(page);
+  // Only the homepage is known: the careers page is whatever it links to as such.
+  if (page && company.home && !found.length) {
+    const careers = careersLink(page.html, page.url);
+    if (!careers) return out;
+    page = await fetchPage(careers);
+    await noteBoards(page);
+  }
+  // One board, not several (a page listing other companies' boards is no clue).
+  const distinct = new Set(found.map((b) => `${b.ats}/${b.slug}`));
+  if (distinct.size === 1) out.boards.push({ name: company.name, ...found[0] });
+  // The site is down: keep what this company had.
+  if (!page) { out.jobs.push(...previousJobs); return out; }
+  out.page = true;
+  for (const link of jobLinks(page.html, page.url)) {
+    const id = idOf(link.url);
+    if (previous.has(id)) { out.jobs.push(previous.get(id)); continue; }
+    if (cache[link.url]) continue;
+    const detail = await fetchPage(link.url);
+    if (!detail) continue;
+    out.read++;
+    const text = htmlToText(stripChrome(detail.html));
+    // The link has to lead to a page about that job, not to a general page.
+    const words = link.title.toLowerCase().split(/\W+/).filter((w) => w.length > 2);
+    const aboutJob = text.length > 300 && words.filter((w) => text.toLowerCase().includes(w)).length >= Math.ceil(words.length * 0.7);
+    const inIsrael = !company.abroad || isIsrael(text.slice(0, 6000).split(/[\n,.|]/));
+    const tags = aboutJob && POSTING.test(text) && inIsrael ? classify({ title: link.title, location: 'Israel', description: text }) : null;
+    if (!tags) { out.rejected.push(link.url); continue; }
+    out.jobs.push({ id, company: company.name, title: link.title, location: 'Israel', url: link.url, posted: null, source: 'אתר החברה', ...tags });
+  }
+  return out;
+}
+
+// Some pages used to stop the whole process for a quarter of an hour, so most
+// of the list was never reached. Each reader is a worker thread that reads one
+// company at a time and reports that it is alive; one that goes silent, or
+// spends too long on a company, is stopped and replaced, and that company is
+// skipped.
+if (!isMainThread) {
+  setInterval(() => parentPort.postMessage({ tick: true }), 2000);
+  parentPort.on('message', async ({ company, previousJobs }) => {
+    let result;
+    try { result = await readCompany(company, previousJobs, workerData.cache); } catch { result = { failed: 'error' }; }
+    parentPort.postMessage({ result });
+  });
+}
+
+function reader(cache) {
+  let worker;
+  let onMessage = null;
+  const start = () => {
+    worker = new Worker(new URL(import.meta.url), { workerData: { cache } });
+    worker.on('message', (m) => onMessage?.(m));
+    worker.on('error', () => onMessage?.({ dead: true }));
+  };
+  start();
+  return {
+    // Resolves to readCompany's result, or { failed: 'froze' | 'slow' | 'crashed' | 'error' }.
+    read: (company, previousJobs) => new Promise((resolve) => {
+      const began = Date.now();
+      let last = began;
+      const done = (value) => { clearInterval(timer); onMessage = null; resolve(value); };
+      const timer = setInterval(() => {
+        const froze = Date.now() - last > FREEZE_MS;
+        if (!froze && Date.now() - began < COMPANY_MS) return;
+        worker.terminate();
+        start();
+        done({ failed: froze ? 'froze' : 'slow' });
+      }, 1000);
+      onMessage = (m) => {
+        if (m.tick) last = Date.now();
+        else if (m.dead) { start(); done({ failed: 'crashed' }); }
+        else done(m.result);
+      };
+      worker.postMessage({ company, previousJobs });
+    }),
+    close: () => worker.terminate(),
+  };
+}
+
+// previousJobs: last run's jobs; cache: { [job url]: ISO date it was rejected },
+// and { ['frozen:' + company url]: date } for sites that stopped a reader.
 export async function collectCareerPages(previousJobs, cache = {}) {
   let companies;
   try { companies = JSON.parse(await readFile(new URL('../data/career-pages.json', import.meta.url), 'utf8')); } catch { return { jobs: [], cache }; }
-  const previous = new Map(previousJobs.filter((j) => j.id.startsWith('site:')).map((j) => [j.id, j]));
+  const byCompany = Map.groupBy(previousJobs.filter((j) => j.id.startsWith('site:')), (j) => j.company);
   const now = new Date().toISOString();
   const deadline = Date.now() + MINUTES * 60000;
+  const cutoff = Date.now() - CACHE_DAYS * 86400000;
+  for (const [url, date] of Object.entries(cache)) if (new Date(date) < cutoff) delete cache[url];
   const jobs = [];
   const boards = [];
   let pages = 0;
   let read = 0;
+  let reached = 0;
+  const gaveUp = [];
 
   // Companies with a known careers page are read every run; the long list of
   // homepages starts somewhere else each run and goes as far as time allows.
   const known = mine(companies.filter((c) => !c.home));
   const homes = mine(companies.filter((c) => c.home));
   const start = Math.floor(Math.random() * (homes.length || 1));
-  // One shard keeps running out of time: note which sites are slow, and which
-  // were being read whenever the whole process stood still.
-  const active = new Map();
-  const slow = [];
-  let tick = Date.now();
-  const watch = setInterval(() => {
-    const gap = Date.now() - tick;
-    if (gap > 5000) console.log(`careers: stood still ${Math.round(gap / 1000)}s while reading ${[...active.keys()].join(' ')}`);
-    tick = Date.now();
-  }, 1000);
-  await pool([...known, ...homes.slice(start), ...homes.slice(0, start)], 10, async (company) => {
-    const began = Date.now();
-    active.set(company.url, began);
-    try { await readCompany(company); } finally {
-      active.delete(company.url);
-      if (Date.now() - began > 60000) slow.push(`${company.url} ${Math.round((Date.now() - began) / 1000)}s`);
+  const order = [...known, ...homes.slice(start), ...homes.slice(0, start)];
+  const readers = Array.from({ length: Math.min(READERS, order.length) }, () => reader(cache));
+  let next = 0;
+  await Promise.all(readers.map(async (r) => {
+    while (next < order.length) {
+      const company = order[next++];
+      const had = byCompany.get(company.name) || [];
+      // Out of time, or a site that stopped a reader lately: keep what this company had.
+      if (Date.now() > deadline || cache[`frozen:${company.url}`]) { jobs.push(...had); continue; }
+      reached++;
+      const result = await r.read(company, had);
+      if (result.failed) {
+        jobs.push(...had);
+        gaveUp.push(`${company.url} (${result.failed})`);
+        if (result.failed === 'froze') cache[`frozen:${company.url}`] = now;
+        continue;
+      }
+      jobs.push(...result.jobs);
+      boards.push(...result.boards);
+      for (const url of result.rejected) cache[url] = now;
+      if (result.page) pages++;
+      read += result.read;
     }
-  });
-  clearInterval(watch);
-  if (slow.length) console.log(`careers: slow sites: ${slow.join(', ')}`);
+  }));
+  await Promise.all(readers.map((r) => r.close()));
+  if (gaveUp.length) console.log(`careers: gave up on ${gaveUp.join(', ')}`);
 
-  async function readCompany(company) {
-    const mine = () => [...previous.values()].filter((j) => j.company === company.name);
-    // Out of time or the site is down: keep what this company had.
-    if (Date.now() > deadline) { jobs.push(...mine()); return; }
-    const found = [];
-    const noteBoards = async (p) => { if (p) found.push(...await fingerprint(`${p.url}
-${p.html}`)); };
-    let page = await fetchPage(company.url);
-    await noteBoards(page);
-    // Only the homepage is known: the careers page is whatever it links to as such.
-    if (page && company.home && !found.length) {
-      const careers = careersLink(page.html, page.url);
-      if (!careers) return;
-      page = await fetchPage(careers);
-      await noteBoards(page);
-    }
-    // One board, not several (a page listing other companies' boards is no clue).
-    const distinct = new Set(found.map((b) => `${b.ats}/${b.slug}`));
-    if (distinct.size === 1) boards.push({ name: company.name, ...found[0] });
-    if (!page) { jobs.push(...mine()); return; }
-    pages++;
-    for (const link of jobLinks(page.html, page.url)) {
-      const id = idOf(link.url);
-      if (previous.has(id)) { jobs.push(previous.get(id)); continue; }
-      if (cache[link.url]) continue;
-      const detail = await fetchPage(link.url);
-      if (!detail) continue;
-      read++;
-      const text = htmlToText(stripChrome(detail.html));
-      // The link has to lead to a page about that job, not to a general page.
-      const words = link.title.toLowerCase().split(/\W+/).filter((w) => w.length > 2);
-      const aboutJob = text.length > 300 && words.filter((w) => text.toLowerCase().includes(w)).length >= Math.ceil(words.length * 0.7);
-      const inIsrael = !company.abroad || isIsrael(text.slice(0, 6000).split(/[\n,.|]/));
-      const tags = aboutJob && POSTING.test(text) && inIsrael ? classify({ title: link.title, location: 'Israel', description: text }) : null;
-      if (!tags) { cache[link.url] = now; continue; }
-      jobs.push({ id, company: company.name, title: link.title, location: 'Israel', url: link.url, posted: null, source: 'אתר החברה', ...tags });
-    }
-  }
-
-  const cutoff = Date.now() - CACHE_DAYS * 86400000;
-  for (const [url, date] of Object.entries(cache)) if (new Date(date) < cutoff) delete cache[url];
-  console.log(`career pages${SHARDS > 1 ? ` ${SHARD + 1}/${SHARDS}` : ''}: ${pages} of ${known.length + homes.length} read, ${read} new postings read, ${jobs.length} kept, ${boards.length} job boards found`);
+  console.log(`career pages${SHARDS > 1 ? ` ${SHARD + 1}/${SHARDS}` : ''}: ${reached} of ${order.length} companies reached, ${pages} pages read, ${read} new postings read, ${jobs.length} kept, ${boards.length} job boards found`);
   return { jobs: [...new Map(jobs.map((j) => [j.id, j])).values()], cache, boards };
 }
 
 // node scripts/careers.mjs [--out <file>]: with --out, one shard's part for collect.mjs.
-if (process.argv[1]?.replace(/\\/g, '/').endsWith('scripts/careers.mjs')) {
+if (isMainThread && process.argv[1]?.replace(/\\/g, '/').endsWith('scripts/careers.mjs')) {
   const at = process.argv.indexOf('--out');
   if (at > 0) {
     const { readJson, writePart } = await import('./parts.mjs');

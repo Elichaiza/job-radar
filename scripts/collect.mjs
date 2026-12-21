@@ -8,9 +8,7 @@ import { FIREBASE } from '../docs/config.js';
 import { discover } from './discover.mjs';
 import { collectLinkedIn } from './linkedin.mjs';
 import { collectCareerPages } from './careers.mjs';
-import { readParts } from './parts.mjs';
-import { collectDrushim } from './drushim.mjs';
-import { collectAllJobs } from './alljobs.mjs';
+import { careerPagesText, readParts } from './parts.mjs';
 import { findSites } from './sites.mjs';
 
 const file = (p) => new URL(`../${p}`, import.meta.url);
@@ -157,26 +155,18 @@ console.log(`job boards from careers pages: ${boardsAdded} added of ${newBoards.
 // LinkedIn lists per city into one.
 const sameJob = (j) => `${j.company.trim().split(/\s+/)[0]}|${j.title}`.toLowerCase().replace(/[^a-z0-9א-ת|]/g, '');
 const taken = new Set(jobs.map(sameJob));
-// Drushim and AllJobs come last: the same opening from the company itself is
-// better. In the workflow they and the company sites ran beside the other parts.
+// No job sites (Drushim, AllJobs) are read: every job comes from a company's
+// own board or careers page, or from LinkedIn.
 // (A part that is missing reads as null: its machine failed.)
 const readJsonFile = (p) => readJson(p, null);
-const drushim = process.env.PARTS
-  ? await readJsonFile(`${process.env.PARTS}/drushim.json`) || { jobs: previous.jobs.filter((j) => j.id.startsWith('drushim:')), ok: false }
-  : await collectDrushim(previous.jobs);
-if (!drushim.ok) failed.push('Drushim: no answer, kept the previous results');
-const alljobs = process.env.PARTS
-  ? await readJsonFile(`${process.env.PARTS}/alljobs.json`) || { jobs: previous.jobs.filter((j) => j.id.startsWith('alljobs:')), ok: false }
-  : await collectAllJobs(previous.jobs);
-if (!alljobs.ok) failed.push('AllJobs: no answer, kept the previous results');
-for (const job of [...careers.jobs, ...linkedin.jobs, ...drushim.jobs, ...alljobs.jobs]) {
+for (const job of [...careers.jobs, ...linkedin.jobs]) {
   if (taken.has(sameJob(job))) continue;
   taken.add(sameJob(job));
   jobs.push(job);
 }
 if (!linkedin.ok) failed.push('LinkedIn: no answer, kept the previous results');
 
-// Companies known only from LinkedIn or Drushim: their own sites join the
+// Companies known only from LinkedIn: their own sites join the
 // careers pages read from the next run on.
 const careerPages = await readJson('data/career-pages.json', []);
 let siteJobs;
@@ -209,7 +199,7 @@ await writeJson('docs/data/requests.json', requests.filter((r) => r.by).slice(-3
   .map(({ name, by, status, israel, relevant, checkedAt }) => ({ name, by, status, israel, relevant, checkedAt })));
 await writeJson('data/linkedin-cache.json', linkedin.cache);
 await writeJson('data/careers-cache.json', careers.cache);
-await writeJson('data/career-pages.json', careerPages);
+await writeFile(file('data/career-pages.json'), careerPagesText(careerPages));
 await writeJson('data/sites-cache.json', sitesCache, 1);
 
 console.log(`${unique.length} jobs from ${companies.length} companies (${failed.length} failed)`);

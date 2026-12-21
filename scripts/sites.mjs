@@ -1,9 +1,9 @@
-// Companies that reach the list only through a LinkedIn or Drushim posting are
+// Companies that reach the list only through a LinkedIn posting are
 // on no list the collector reads by itself, so their own careers pages were
 // never looked at. Each such company's website is looked up on its LinkedIn
 // company page and added to data/career-pages.json: from the next run on its
 // careers page is read like every other company's, and a job board it leads to
-// is added. A company with only Drushim postings is looked for on the job
+// is added. A company whose website is not found is looked for on the job
 // boards by its name instead.
 
 import { findCompany } from '../docs/lib/sources.js';
@@ -62,7 +62,7 @@ export async function findSites(jobs, careerPages, companies, cache) {
 
   const candidates = new Map();
   for (const job of jobs) {
-    if (!/^(linkedin|drushim):/.test(job.id) || HIDDEN.test(job.company.trim())) continue;
+    if (!job.id.startsWith('linkedin:') || HIDDEN.test(job.company.trim())) continue;
     const key = normName(job.company);
     if (key.length < 2 || knownNames.has(key) || cache[key]) continue;
     const entry = candidates.get(key) || { name: job.company.trim(), linkedin: null };

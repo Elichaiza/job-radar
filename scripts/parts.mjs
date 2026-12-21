@@ -10,6 +10,15 @@ export async function readJson(p, fallback) {
   try { return JSON.parse(await readFile(file(p), 'utf8')); } catch { return fallback; }
 }
 
+// data/career-pages.json is written by the collection and by the directory
+// search, each on its own machine. One company per line, in a fixed order, lets
+// git merge what both added instead of one overwriting the other.
+export function careerPagesText(list) {
+  const key = (c) => `${c.name}\n${c.url}`;
+  const sorted = [...list].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
+  return `[\n${sorted.map((c) => JSON.stringify(c)).join(',\n')}\n]\n`;
+}
+
 export async function writePart(out, part) {
   await mkdir(path.dirname(out), { recursive: true });
   await writeFile(out, JSON.stringify(part));

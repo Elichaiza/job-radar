@@ -1,7 +1,7 @@
 name: Find companies' job boards
 
-# Looks for the job boards of the companies in data/directory.json, which no
-# other list here knows (scripts/directory.mjs). It runs apart from the regular
+# Looks for the job boards, and failing that the own websites, of the companies
+# in data/directory.json, which no other list here knows (scripts/directory.mjs). It runs apart from the regular
 # collection, so that stays fast; boards it finds are read from the next run on.
 on:
   workflow_dispatch:
@@ -65,9 +65,9 @@ jobs:
           for attempt in 1 2 3 4 5; do
             git fetch origin main && git reset --hard origin/main
             node scripts/directory.mjs --merge parts
-            git add data/companies.json data/directory-cache.json
+            git add data/companies.json data/directory-cache.json data/career-pages.json data/directory-sites-cache.json
             git diff --cached --quiet && exit 0
-            git commit -m "Add companies' job boards from the directory"
+            git commit -m "Add companies' job boards and sites from the directory"
             git push && exit 0
             sleep 20
           done

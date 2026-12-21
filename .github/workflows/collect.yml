@@ -32,7 +32,7 @@ env:
   # by SHARDS. Each has its own address, which LinkedIn throttles separately.
   # (Together they come to about GitHub's 20 machines at a time.)
   LINKEDIN_SHARDS: 14
-  SHARDS: 4
+  SHARDS: 6
   QUICK: ${{ (github.event.schedule == '7,27,47 * * * *' || inputs.quick) && '1' || '0' }}
 
 jobs:
@@ -98,8 +98,8 @@ jobs:
           - { name: careers-1, run: careers, shard: 1 }
           - { name: careers-2, run: careers, shard: 2 }
           - { name: careers-3, run: careers, shard: 3 }
-          - { name: drushim, run: drushim, shard: 0 }
-          - { name: alljobs, run: alljobs, shard: 0 }
+          - { name: careers-4, run: careers, shard: 4 }
+          - { name: careers-5, run: careers, shard: 5 }
           - { name: sites, run: sites, shard: 0 }
     runs-on: ubuntu-latest
     timeout-minutes: 60
