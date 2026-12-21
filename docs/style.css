@@ -176,8 +176,65 @@ dialog textarea {
   .side {
     position: fixed; inset: 0 0 0 auto; width: min(360px, 100vw); max-height: none; z-index: 10;
     border-radius: 0; transform: translateX(100%); transition: transform .2s; visibility: hidden;
+    align-self: stretch; height: 100dvh;
   }
   .side.open { transform: none; visibility: visible; box-shadow: 0 0 40px rgba(0, 0, 0, .35); }
   .job { grid-template-columns: minmax(0, 1fr); }
   .job-actions { justify-content: flex-start; }
+}
+
+/* Phones: the header's buttons become a bar at the bottom, filters scroll
+   sideways in one line, and windows use the whole width. */
+@media (max-width: 700px) {
+  body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  h1 { font-size: 19px; }
+  .top {
+    position: static; display: block;
+    padding: calc(10px + env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 10px max(14px, env(safe-area-inset-left));
+  }
+  .top-actions {
+    position: fixed; inset: auto 0 0 0; z-index: 6; gap: 6px;
+    background: var(--panel); border-top: 1px solid var(--line);
+    padding: 8px max(8px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  }
+  .top-actions .btn {
+    flex: 1 1 0; min-width: 0; min-height: 46px; padding: 4px 6px;
+    display: flex; align-items: center; justify-content: center;
+    white-space: normal; text-align: center; font-size: 12.5px; line-height: 1.25;
+  }
+
+  .layout { padding: 10px; gap: 10px; }
+  main { gap: 10px; }
+  .panel { padding: 12px; }
+  input[type="search"], input[type="text"], input[type="url"], input[type="password"], input[type="email"], select, dialog textarea {
+    font-size: 16px; /* smaller text makes iOS zoom in on focus */
+  }
+  input[type="search"], input[type="text"], input[type="url"], input[type="password"], input[type="email"], select { min-height: 44px; }
+
+  .filter { flex-direction: column; gap: 4px; }
+  .filter-label { width: auto; }
+  .chips { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; margin-inline: -12px; padding-inline: 12px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex: none; font-size: 14px; padding: 6px 13px; }
+  .controls .row { gap: 10px 14px; }
+  .controls .row select { flex: 1 1 140px; }
+  .add-company .row .btn { flex: 1 1 100%; min-height: 44px; }
+
+  .job { padding: 12px; gap: 10px; }
+  .job-actions { flex-wrap: nowrap; gap: 6px; }
+  .job-actions .btn {
+    flex: 1 1 auto; min-width: 0; min-height: 42px; padding: 4px 6px; font-size: 13px;
+    display: flex; align-items: center; justify-content: center; white-space: normal; text-align: center; line-height: 1.2;
+  }
+
+  .side { width: 100vw; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  .side .tab { padding: 14px; }
+
+  dialog, dialog#cv, dialog#paste, dialog#known {
+    width: calc(100vw - 16px); max-width: none; max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    padding: 14px;
+  }
+  dialog textarea { max-height: 34dvh; }
+  dialog .row.end .btn:not(.link) { flex: 1 1 0; min-height: 44px; text-align: center; }
+  .cv-body { max-height: 56dvh; }
 }
