@@ -183,48 +183,85 @@ dialog textarea {
   .job-actions { justify-content: flex-start; }
 }
 
-/* Phones: the header's buttons become a bar at the bottom, filters scroll
-   sideways in one line, and windows use the whole width. */
+/* Phones: an app-like layout. The header's buttons become a tab bar at the
+   bottom, the search stays on top with the filters behind a button, and
+   windows use the whole width. Nothing may be wider than the screen. */
+.only-phone { display: none; }
+.search-row { display: flex; gap: 8px; }
+
 @media (max-width: 700px) {
-  body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
-  h1 { font-size: 19px; }
+  html, body { overflow-x: clip; }
+  body { padding-bottom: calc(62px + env(safe-area-inset-bottom)); }
+  .only-phone { display: inline-flex; align-items: center; justify-content: center; }
+  h1 { font-size: 18px; }
   .top {
-    position: static; display: block;
-    padding: calc(10px + env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 10px max(14px, env(safe-area-inset-left));
+    position: static; display: block; border-bottom: 0; background: none;
+    padding: calc(10px + env(safe-area-inset-top)) 14px 0;
   }
+  #status { font-size: 12px; }
+
+  /* Tab bar */
   .top-actions {
-    position: fixed; inset: auto 0 0 0; z-index: 6; gap: 6px;
+    position: fixed; inset: auto 0 0 0; z-index: 6; gap: 0;
     background: var(--panel); border-top: 1px solid var(--line);
-    padding: 8px max(8px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    padding: 4px max(4px, env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
   }
   .top-actions .btn {
-    flex: 1 1 0; min-width: 0; min-height: 46px; padding: 4px 6px;
-    display: flex; align-items: center; justify-content: center;
-    white-space: normal; text-align: center; font-size: 12.5px; line-height: 1.25;
+    flex: 1 1 0; min-width: 0; height: 54px; padding: 0 2px; gap: 3px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: none; border: 0; border-radius: 10px; color: var(--muted);
+    font-size: 11px; line-height: 1.2; white-space: nowrap; overflow: hidden;
   }
+  .top-actions .btn:active { background: var(--chip); color: var(--text); }
+  .top-actions .btn::before {
+    content: ''; flex: none; width: 23px; height: 23px; background: currentColor;
+    -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat;
+  }
+  .top-actions .btn[data-short] { font-size: 0; }
+  .top-actions .btn[data-short]::after { content: attr(data-short); font-size: 11px; }
+  #open-applied { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M8.5 12.5l2.5 2.5 4.5-5'/%3E%3C/svg%3E"); }
+  #open-paste { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5M9 13h6M9 17h6'/%3E%3C/svg%3E"); }
+  #open-known { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z'/%3E%3C/svg%3E"); }
+  #open-settings { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3.2'/%3E%3Cpath d='M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1'/%3E%3C/svg%3E"); }
 
   .layout { padding: 10px; gap: 10px; }
   main { gap: 10px; }
-  .panel { padding: 12px; }
+  .panel { padding: 10px; border-radius: 14px; }
   input[type="search"], input[type="text"], input[type="url"], input[type="password"], input[type="email"], select, dialog textarea {
     font-size: 16px; /* smaller text makes iOS zoom in on focus */
   }
   input[type="search"], input[type="text"], input[type="url"], input[type="password"], input[type="email"], select { min-height: 44px; }
 
+  /* Search stays on top; filters open with the button next to it. */
+  .controls { position: sticky; top: 0; z-index: 4; box-shadow: 0 4px 14px rgba(0, 0, 0, .12); }
+  body.filters-open .controls { position: static; box-shadow: none; }
+  .search-row #search { flex: 1; }
+  #toggle-filters { flex: none; min-height: 44px; padding-inline: 14px; }
+  #toggle-filters.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+  body:not(.filters-open) .controls > .filter, body:not(.filters-open) .controls > .row { display: none; }
   .filter { flex-direction: column; gap: 4px; }
   .filter-label { width: auto; }
-  .chips { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; margin-inline: -12px; padding-inline: 12px; scrollbar-width: none; }
-  .chips::-webkit-scrollbar { display: none; }
-  .chip { flex: none; font-size: 14px; padding: 6px 13px; }
-  .controls .row { gap: 10px 14px; }
-  .controls .row select { flex: 1 1 140px; }
-  .add-company .row .btn { flex: 1 1 100%; min-height: 44px; }
+  .chips { gap: 8px; }
+  .chip { font-size: 14px; padding: 7px 13px; }
+  .controls > .row { gap: 12px 14px; }
+  .controls > .row .check { flex: 1 1 100%; min-height: 32px; }
+  .controls > .row select { flex: 1 1 140px; }
 
-  .job { padding: 12px; gap: 10px; }
-  .job-actions { flex-wrap: nowrap; gap: 6px; }
+  .add-company { gap: 8px; }
+  #toggle-company { justify-content: space-between; width: 100%; padding: 4px; font-weight: 600; color: var(--text); }
+  #toggle-company::after { content: '▾'; color: var(--muted); }
+  .add-company.open #toggle-company::after { content: '▴'; }
+  .add-company:not(.open) form { display: none; }
+  .add-company label[for="company-name"] { display: none; }
+  .add-company .row .btn { flex: 1 1 100%; min-height: 44px; }
+  .requests:empty { display: none; }
+
+  .job { padding: 12px; gap: 10px; border-radius: 14px; }
+  .job-title, .job-meta, .job-evidence { overflow-wrap: anywhere; }
+  .job-actions { flex-wrap: wrap; gap: 6px; }
   .job-actions .btn {
-    flex: 1 1 auto; min-width: 0; min-height: 42px; padding: 4px 6px; font-size: 13px;
-    display: flex; align-items: center; justify-content: center; white-space: normal; text-align: center; line-height: 1.2;
+    flex: 1 1 auto; min-height: 42px; padding: 4px 8px; font-size: 13px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
   }
 
   .side { width: 100vw; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
@@ -232,7 +269,7 @@ dialog textarea {
 
   dialog, dialog#cv, dialog#paste, dialog#known {
     width: calc(100vw - 16px); max-width: none; max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-    padding: 14px;
+    padding: 14px; border-radius: 16px;
   }
   dialog textarea { max-height: 34dvh; }
   dialog .row.end .btn:not(.link) { flex: 1 1 0; min-height: 44px; text-align: center; }

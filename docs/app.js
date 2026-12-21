@@ -297,6 +297,9 @@ function renderSide() {
 function render() {
   store.set('filters', filters);
   $('open-paste').hidden = $('open-known').hidden = !token;
+  const activeFilters = filters.categories.length + filters.levels.length + (filters.onlyNew ? 1 : 0);
+  $('toggle-filters').textContent = activeFilters ? `סינון (${activeFilters})` : 'סינון';
+  $('toggle-filters').classList.toggle('on', activeFilters > 0);
   const count = (key, value, ignore) => jobs.filter((j) => j[key] === value && matches(j, { ignore })).length;
   renderChips($('category-chips'), CATEGORIES, null, filters.categories, (c) => count('category', c, 'category'));
   renderChips($('level-chips'), LEVELS, LEVEL_LABELS, filters.levels, (l) => count('level', l, 'level'));
@@ -431,6 +434,11 @@ $('clear-filters').addEventListener('click', () => {
 
 document.querySelectorAll('.tab').forEach((tab) => tab.addEventListener('click', () => { sideTab = tab.dataset.tab; renderSide(); }));
 $('open-applied').addEventListener('click', () => $('side').classList.add('open'));
+// On phones the filters and the company search are folded away.
+$('toggle-filters').addEventListener('click', () => {
+  $('toggle-filters').setAttribute('aria-expanded', String(document.body.classList.toggle('filters-open')));
+});
+$('toggle-company').addEventListener('click', () => $('toggle-company').parentElement.classList.toggle('open'));
 $('close-side').addEventListener('click', () => $('side').classList.remove('open'));
 
 $('company-form').addEventListener('submit', async (e) => {

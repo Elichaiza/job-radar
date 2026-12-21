@@ -14,7 +14,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Job Radar">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
   <header class="top">
@@ -23,17 +23,20 @@
       <p id="status" class="muted">טוען משרות…</p>
     </div>
     <div class="top-actions">
-      <button id="open-applied" class="btn only-narrow">הגשתי (<span id="applied-count-top">0</span>)</button>
-      <button id="open-paste" class="btn" hidden>הכן קו"ח לפי תיאור</button>
+      <button id="open-applied" class="btn only-narrow"><span>הגשתי (<span id="applied-count-top">0</span>)</span></button>
+      <button id="open-paste" class="btn" hidden data-short="קו&quot;ח מתיאור">הכן קו"ח לפי תיאור</button>
       <button id="open-known" class="btn" hidden>מה אני יודע</button>
-      <button id="open-settings" class="btn">⚙ חיבור</button>
+      <button id="open-settings" class="btn" data-short="חיבור">⚙ חיבור</button>
     </div>
   </header>
 
   <div class="layout">
     <main>
       <section class="panel controls">
-        <input id="search" type="search" placeholder="חיפוש לפי תפקיד, חברה או עיר…" autocomplete="off">
+        <div class="search-row">
+          <input id="search" type="search" placeholder="חיפוש לפי תפקיד, חברה או עיר…" autocomplete="off">
+          <button id="toggle-filters" class="btn only-phone" type="button" aria-expanded="false">סינון</button>
+        </div>
 
         <div class="filter">
           <span class="filter-label">תחום</span>
@@ -56,6 +59,7 @@
       </section>
 
       <section class="panel add-company">
+        <button id="toggle-company" class="btn link only-phone" type="button">חיפוש נקודתי בחברה</button>
         <form id="company-form">
           <label for="company-name">חיפוש נקודתי בחברה</label>
           <div class="row">
@@ -181,6 +185,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="app.js"></script>
+  <script type="module" src="app.js?v=4"></script>
 </body>
 </html>
