@@ -146,7 +146,8 @@ dialog form { display: flex; flex-direction: column; gap: 8px; }
 
 dialog#cv { width: min(640px, calc(100vw - 32px)); }
 dialog#paste { width: min(720px, calc(100vw - 32px)); }
-#paste textarea {
+dialog#known { width: min(640px, calc(100vw - 32px)); }
+dialog textarea {
   width: 100%; box-sizing: border-box; resize: vertical; font: inherit; font-size: 14px; padding: 8px 10px;
   border: 1px solid var(--line); border-radius: 8px; background: var(--bg, var(--panel)); color: var(--text); unicode-bidi: plaintext;
 }

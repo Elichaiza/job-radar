@@ -296,7 +296,7 @@ function renderSide() {
 
 function render() {
   store.set('filters', filters);
-  $('open-paste').hidden = !token;
+  $('open-paste').hidden = $('open-known').hidden = !token;
   const count = (key, value, ignore) => jobs.filter((j) => j[key] === value && matches(j, { ignore })).length;
   renderChips($('category-chips'), CATEGORIES, null, filters.categories, (c) => count('category', c, 'category'));
   renderChips($('level-chips'), LEVELS, LEVEL_LABELS, filters.levels, (l) => count('level', l, 'level'));
@@ -730,6 +730,49 @@ $('paste-form').addEventListener('submit', (event) => {
   for (const id of ['paste-title', 'paste-company', 'paste-text']) $(id).value = '';
   $('paste-status').textContent = 'מכין את הקו"ח, זה לוקח בערך 2–3 דקות. אפשר לסגור את החלון; הוא יופיע ברשימה למטה.';
   $('paste-status').hidden = false;
+});
+
+// --- what the user knows --------------------------------------------------------
+// Free text kept in cv/known.json of the state repo. The "Tailor CV" workflow
+// reads it: what a job asks for and is written here goes into that job's CV.
+
+const KNOWN_FILE = 'cv/known.json';
+let knownLoaded = false; // saving is allowed only over what was actually read
+
+$('open-known').addEventListener('click', async () => {
+  const text = $('known-text');
+  knownLoaded = false;
+  text.disabled = $('known-save').disabled = true;
+  $('known-status').textContent = 'טוען…';
+  $('known').showModal();
+  try {
+    text.value = (await readFile(STATE_REPO, KNOWN_FILE, {})).data.text || '';
+    knownLoaded = true;
+    text.disabled = $('known-save').disabled = false;
+    $('known-status').textContent = '';
+    text.focus();
+  } catch {
+    $('known-status').textContent = 'לא הצלחתי לטעון את הרשימה מ-GitHub. סגור ונסה שוב.';
+  }
+});
+
+$('known-form').addEventListener('submit', async (event) => {
+  if (event.submitter?.value === 'cancel') return;
+  event.preventDefault();
+  if (!knownLoaded) return;
+  const text = $('known-text').value.trim();
+  $('known-save').disabled = true;
+  $('known-status').textContent = 'שומר…';
+  try {
+    await updateFile(STATE_REPO, KNOWN_FILE, {}, () => ({ text, updatedAt: new Date().toISOString() }), 'update known list');
+    $('known-status').textContent = 'נשמר. ייכנס לכל קו"ח שיוכן מעכשיו; לקו"ח שכבר הוכן לחץ "הכן מחדש".';
+  } catch (err) {
+    $('known-status').textContent = err.status === 401 || err.status === 403 || err.status === 404
+      ? 'לא נשמר: הטוקן לא תקף או חסרה לו הרשאת Contents: Read and write על job-radar-state.'
+      : 'לא נשמר. בדוק את החיבור ונסה שוב.';
+  } finally {
+    $('known-save').disabled = false;
+  }
 });
 
 // --- accounts ---------------------------------------------------------------

@@ -16,6 +16,7 @@
     <div class="top-actions">
       <button id="open-applied" class="btn only-narrow">הגשתי (<span id="applied-count-top">0</span>)</button>
       <button id="open-paste" class="btn" hidden>הכן קו"ח לפי תיאור</button>
+      <button id="open-known" class="btn" hidden>מה אני יודע</button>
       <button id="open-settings" class="btn">⚙ חיבור</button>
     </div>
   </header>
@@ -122,6 +123,23 @@
       </div>
       <h3 class="paste-list-head">קו"ח שהוכנו מתיאור</h3>
       <ul id="paste-list" class="side-list"></ul>
+    </form>
+  </dialog>
+
+  <dialog id="known">
+    <form id="known-form" method="dialog">
+      <h2>מה אני יודע</h2>
+      <p class="muted">
+        כתוב כאן מושגים, טכנולוגיות, כלים ודברים נוספים שאתה יודע, בעברית או באנגלית, שורה לכל דבר.
+        בכל קו"ח שיוכן, מה שהמשרה דורשת ומופיע כאן ייכנס לקו"ח וייספר כדרישה שיש לה כיסוי.
+        מה שהמשרה לא מבקשת לא יופיע. אפשר לציין רמה, למשל "Docker - בסיסי".
+      </p>
+      <textarea id="known-text" rows="12" maxlength="6000" placeholder="Docker&#10;REST APIs&#10;Agile / Scrum&#10;Linux - שימוש יומיומי"></textarea>
+      <p id="known-status" class="muted" role="status"></p>
+      <div class="row end">
+        <button class="btn" value="cancel">סגור</button>
+        <button id="known-save" class="btn primary" type="submit" value="default">שמור</button>
+      </div>
     </form>
   </dialog>
 
