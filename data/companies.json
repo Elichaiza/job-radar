@@ -1921,6 +1921,12 @@
   "token": "A76493A344E14EC029D853B01F621F62A76"
  },
  {
+  "name": "QTREX Quantum",
+  "ats": "comeet",
+  "slug": "57.006",
+  "token": "7562C0416022C04160224AE335A335A756EAC"
+ },
+ {
   "name": "QuantHealth",
   "ats": "greenhouse",
   "slug": "quanthealth"
