@@ -1492,6 +1492,11 @@
   "slug": "micron.wd1/External"
  },
  {
+  "name": "Miggo Security",
+  "ats": "greenhouse",
+  "slug": "miggosecurity"
+ },
+ {
   "name": "MIND",
   "ats": "comeet",
   "slug": "4A.00D",
